@@ -1,0 +1,4 @@
+// Stills of the scissors on the start desk: node samples/cutlook.mjs
+import { preview } from 'vite'; import { browser } from './cdp.mjs'; import { execFileSync } from 'node:child_process';
+const sv = await preview({ preview: { port: 5291, strictPort: true } }), b = await browser(9491, 1280, 800, 1, false); await b.send('Page.navigate', { url: 'http://localhost:5291/' }); await b.until(`document.body.classList.contains('d3')`, 20); await b.zz(900); for (let i = 1; i < 9; i++) { await b.shot(`samples/out/S${i}.png`, { clip: { x: 480, y: 60, width: 800, height: 640, scale: 1 } }); await b.zz(380); } console.log(b.log); b.close(); await sv.close();
+execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-start_number', '1', '-i', 'samples/out/S%d.png', '-vf', 'scale=640:-2,tile=4x2', '-frames:v', '1', 'samples/out/S.jpg']); process.exit(0);

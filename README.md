@@ -8,10 +8,13 @@ Abrir: https://pablo2611.github.io/derechito/
 - También encuentra el papel en tus fotos; si duda, te pide revisar las esquinas.
 - Marca de uso: escribe encima de cada página para qué es la copia.
 - Ves tus propias hojas en 3D, sobre un escritorio de noche, mientras se enderezan y se limpian.
+- Tijera: rodeas algo con el dedo, o tocas un párrafo, y una tijera 3D lo recorta siguiendo esa línea.
+- Coloca recortes, fotos y texto sobre cualquier hoja. Las fotos van al hueco libre y el texto se alinea con las líneas.
+- Lee el texto (OCR) en el propio aparato, para copiarlo o para que se pueda buscar en el PDF.
 - Música y sonido de papel, solo si los activas.
 - Junta fotos y PDF, y pone el frente y el reverso de un carné en la misma hoja.
 - Ajusta la calidad para no pasar del tamaño máximo y avisa si no cabe.
-- Sin cuenta, sin servidor propio, sin cookies. Una vez abierta, funciona sin conexión.
+- Sin cuenta, sin servidor propio, sin cookies. Una vez abierta, funciona sin conexión; el lector de texto se descarga (unos 5 MB) la primera vez que se usa.
 
 No detecta sola si una página está de lado: se gira con un botón.
 
@@ -22,6 +25,8 @@ No detecta sola si una página está de lado: se gira con un botón.
 Open: https://pablo2611.github.io/derechito/en/
 
 The live scanner finds and follows the page and shoots by itself. A purpose mark can be written across every page, so a copy is hard to reuse elsewhere. Your own sheets are shown in 3D while they are straightened and cleaned.
+
+Draw around anything, or tap a paragraph, and 3D scissors cut it out along that line. Pieces, photos and text can be placed on any page. Text is read on the device (OCR), to copy it or to make the PDF searchable; the reader, about 5 MB, is downloaded the first time it is used.
 
 ## Desarrollo / Development
 
@@ -35,6 +40,8 @@ npm test
 |---|---|
 | `engine/` finds, follows, flattens and cleans the page | Rust, no dependencies, compiled to WebAssembly (170 KB) |
 | `src/desk.js` the desk with your sheets, lit live | Three.js |
+| `src/scissors.js` scissors and paper that opens where they pass | Three.js |
+| `src/ocr.js`, `src/place.js`, `src/studio.js` reading, placing and the page editor | Tesseract (WebAssembly), JavaScript |
 | `samples/room.py` desk, leather pad, lamp and objects, with their light worked out beforehand | Blender (Cycles) |
 | `src/camera.js`, `src/pdf.js` scanner and PDF | JavaScript |
 | Build, tests and film | Node.js |
@@ -43,4 +50,4 @@ The compiled engine is included. To rebuild it: `node engine/build.mjs` (needs R
 
 `samples/` also makes simulated photos with Blender and measures the detection against the known corners. All sample documents are made up.
 
-Uses [pdf-lib](https://pdf-lib.js.org) (MIT), [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0), [Three.js](https://threejs.org) (MIT), [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Instrument Sans](https://github.com/Instrument/instrument-sans) (OFL-1.1). The music, the walnut picture and the voice in the video were generated with Artlist; they are not covered by the MIT licence.
+Uses [pdf-lib](https://pdf-lib.js.org) (MIT), [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0), [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0), [Three.js](https://threejs.org) (MIT), [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Instrument Sans](https://github.com/Instrument/instrument-sans) (OFL-1.1). The music, the walnut picture and the voice in the video were generated with Artlist; they are not covered by the MIT licence.
