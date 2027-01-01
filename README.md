@@ -8,7 +8,9 @@ Abrir: https://pablo2611.github.io/derechito/
 - También encuentra el papel en tus fotos; si duda, te pide revisar las esquinas.
 - Marca de uso: escribe encima de cada página para qué es la copia.
 - Ves tus propias hojas en 3D, sobre un escritorio de noche, mientras se enderezan y se limpian.
-- Tijera: la llevas tú con el dedo y el papel se abre por donde pasas. Cierra la vuelta, o corta de un borde a otro, y el trozo se suelta.
+- Recorte de foto de siempre: marco con esquinas y lados, medidas fijas (Carta, A4, carné), enderezar y deshacer. Mientras la página se rehace, una tijera 3D corta por ese marco.
+- Copia un trozo de una página a otra.
+- Guía en la propia página, ayuda del paso en el que estás y documentos inventados para practicar.
 - Coloca recortes, fotos y texto sobre cualquier hoja. Las fotos van al hueco libre y el texto se alinea con las líneas.
 - Lee el texto (OCR) en el propio aparato, para copiarlo o para que se pueda buscar en el PDF.
 - Música y sonido de papel, solo si los activas.
@@ -26,7 +28,7 @@ Open: https://pablo2611.github.io/derechito/en/
 
 The live scanner finds and follows the page and shoots by itself. A purpose mark can be written across every page, so a copy is hard to reuse elsewhere. Your own sheets are shown in 3D while they are straightened and cleaned.
 
-You hold the scissors: guide them with your finger and the paper opens where they pass, until the piece comes loose. Pieces, photos and text can be placed on any page. Text is read on the device (OCR), to copy it or to make the PDF searchable; the reader, about 5 MB, is downloaded the first time it is used.
+Cropping works as in any photo app: a frame with corners and sides, fixed shapes, straightening and undo; 3D scissors cut along it while the page is made again. There is a guide, help for the step you are on, and made-up documents to practise with. Pieces, photos and text can be placed on any page. Text is read on the device (OCR), to copy it or to make the PDF searchable; the reader, about 5 MB, is downloaded the first time it is used.
 
 ## Desarrollo / Development
 
@@ -40,8 +42,8 @@ npm test
 |---|---|
 | `engine/` finds, follows, flattens and cleans the page | Rust, no dependencies, compiled to WebAssembly (170 KB) |
 | `src/desk.js` the desk with your sheets, lit live | Three.js |
-| `src/scissors.js` scissors and paper that opens where they pass | Three.js |
-| `src/ocr.js`, `src/place.js`, `src/studio.js` reading, placing and the page editor | Tesseract (WebAssembly), JavaScript |
+| `src/scissors.js` scissors and paper that opens along the crop | Three.js |
+| `src/crop.js`, `src/ocr.js`, `src/place.js`, `src/studio.js` cropping, reading, placing and the page editor | Tesseract (WebAssembly), JavaScript |
 | `samples/room.py` desk, leather pad, lamp and objects, with their light worked out beforehand | Blender (Cycles) |
 | `src/camera.js`, `src/pdf.js` scanner and PDF | JavaScript |
 | Build, tests and film | Node.js |
