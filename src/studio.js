@@ -1,14 +1,15 @@
 // The page editor: edges, scissors, placing things and reading. The desk in main.js keeps the pages.
 import { full, convex } from './geo.js'; import { toView, fromView, measure, paint, inkOf, gap, thing, align, letter, smooth, bounds, piece, INKS } from './place.js';
 const $ = (s) => document.querySelector(s), H = [...document.querySelectorAll('.h')], dlg = $('#edit'), canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
-export function studio({ t, open, turned, process, redraw, read, remove, cut, fail, placed }) {
+export function studio({ t, open, turned, process, redraw, read, remove, cut, byHand, fail, placed }) {
   let cur = null, src = null, uid = 0, pick = null, ops = 0;
   const k = () => $('#photo').offsetWidth / src.width, moved = () => cur.it.file && (cur.mode !== cur.it.mode || JSON.stringify(cur.quad) !== JSON.stringify(cur.it.quad)), tip = (s) => { $('#tip').textContent = s; };
   const size = (it) => (it.rot % 2 ? [it.oh, it.ow] : [it.ow, it.oh]);
-  async function picture(c) { src = c; $('#photo').src = c.toDataURL('image/jpeg', .88); await $('#photo').decode().catch(() => {}); layout(); }
+  async function picture(c) { src = c; $('#photo').src = c.toDataURL('image/jpeg', .88); await $('#photo').decode().catch(() => {}); $('#wrap').style.visibility = ''; layout(); }
   function layout() { if (!cur || !src) return; const im = $('#photo'), s = $('#stage'), z = Math.min((s.clientWidth - 40) / src.width, (s.clientHeight - 40) / src.height); im.style.width = `${src.width * z}px`; im.style.height = `${src.height * z}px`; marks(); drawTrace(); things(); seen(); }
   // --- tabs
   async function tab(name) { const mine = ++ops, c = cur; if (name !== 'cut' && moved()) { dlg.inert = true; try { await process(c.it, c.quad, c.mode); c.it.sure = true; c.dirty = true; c.it.words = null; c.it.lines = null; } catch { fail(c.it); } dlg.inert = false; if (cur !== c || mine !== ops) return; c.quad = c.it.quad.map((p) => [...p]); }
+    if (name === 'snip' && byHand.can()) { leave(c); dlg.close(); if (c.dirty) await redraw(c.it); byHand.go(c.it); return; }
     c.tab = name; c.trace = null; pick = null; dlg.dataset.tab = name; dress(); if (name === 'cut' && c.it.file) await picture(await open(c.it.file)); else { const v = await turned(c.it, 3000, 'bare'); if (cur !== c || mine !== ops) return; c.z = v.width / size(c.it)[0]; c.grid = null; await picture(v); } if (cur !== c || mine !== ops) return; dress(); if (name === 'put' || name === 'read') ocr(c, name); }
   function dress() { const n = cur.tab, f = !!cur.it.file; $('#tabs').replaceChildren(...[['cut', t().tabCut], ['snip', t().tabSnip], ['put', t().tabPut], ['read', t().tabRead]].map(([v, s]) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: s, onclick: () => cur.tab !== v && tab(v) }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', v === n); return b; }));
     const at = (id, on) => { $(id).hidden = !on; }; at('#modes', n === 'cut' && f); at('#tools', n === 'cut'); at('#all', f); at('#adds', n === 'put' && !pick); at('#one', n === 'put' && !!pick); at('#text', n === 'read' && !!cur.it.lines?.text); at('#again', n === 'snip' && !!cur.trace); $('#trace').style.display = n === 'snip' ? '' : 'none'; at('#put', n === 'put'); at('#seen', n === 'read');
@@ -65,6 +66,6 @@ export function studio({ t, open, turned, process, redraw, read, remove, cut, fa
     const redo = moved(), had = it.put?.length || 0; leave(c); const more = it.put.length > had; dlg.close(); if (redo) { it.words = it.lines = null; await process(it, c.quad, c.mode, true).catch(() => fail(it)); it.sure = true; placed(); } else if (more) await redraw(it, true); else await redraw(it); };
   const leave = (c) => { choose(null); store(c); };
   dlg.oncancel = () => { if (cur) { leave(cur); if (cur.dirty || cur.it.put.length) redraw(cur.it); } };
-  dlg.onclose = () => { cur = src = null; pick = null; hand = hold = null; hands.clear(); ops++; dlg.classList.remove('busy'); $('#photo').removeAttribute('src'); $('#put').replaceChildren(); $('#seen').replaceChildren(); $('#loupe').hidden = true; }; new ResizeObserver(layout).observe($('#stage'));
-  return { async edit(it, name, extra) { const q = it.file ? it.quad.map((p) => [...p]) : full({ width: 1, height: 1 }); cur = { it, quad: q, mode: it.mode, list: (it.put || []).map((o) => ({ ...toView(o, it.ow, it.oh, it.rot), id: ++uid })) }; dlg.showModal(); await tab(name || (it.file ? 'cut' : 'put')); if (extra && cur?.it === it) addPic(extra); } };
+  dlg.onclose = () => { if (dlg.open) return; cur = src = null; pick = null; hand = hold = null; hands.clear(); ops++; dlg.classList.remove('busy'); $('#photo').removeAttribute('src'); $('#put').replaceChildren(); $('#seen').replaceChildren(); $('#loupe').hidden = true; }; new ResizeObserver(layout).observe($('#stage'));
+  return { async edit(it, name, extra) { const q = it.file ? it.quad.map((p) => [...p]) : full({ width: 1, height: 1 }); cur = { it, quad: q, mode: it.mode, list: (it.put || []).map((o) => ({ ...toView(o, it.ow, it.oh, it.rot), id: ++uid })) }; $('#wrap').style.visibility = 'hidden'; dlg.showModal(); await tab(name || (it.file ? 'cut' : 'put')); if (extra && cur?.it === it) addPic(extra); } };
 }

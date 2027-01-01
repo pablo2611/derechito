@@ -8,7 +8,7 @@ Abrir: https://pablo2611.github.io/derechito/
 - También encuentra el papel en tus fotos; si duda, te pide revisar las esquinas.
 - Marca de uso: escribe encima de cada página para qué es la copia.
 - Ves tus propias hojas en 3D, sobre un escritorio de noche, mientras se enderezan y se limpian.
-- Tijera: rodeas algo con el dedo, o tocas un párrafo, y una tijera 3D lo recorta siguiendo esa línea.
+- Tijera: la llevas tú con el dedo y el papel se abre por donde pasas. Cierra la vuelta, o corta de un borde a otro, y el trozo se suelta.
 - Coloca recortes, fotos y texto sobre cualquier hoja. Las fotos van al hueco libre y el texto se alinea con las líneas.
 - Lee el texto (OCR) en el propio aparato, para copiarlo o para que se pueda buscar en el PDF.
 - Música y sonido de papel, solo si los activas.
@@ -26,7 +26,7 @@ Open: https://pablo2611.github.io/derechito/en/
 
 The live scanner finds and follows the page and shoots by itself. A purpose mark can be written across every page, so a copy is hard to reuse elsewhere. Your own sheets are shown in 3D while they are straightened and cleaned.
 
-Draw around anything, or tap a paragraph, and 3D scissors cut it out along that line. Pieces, photos and text can be placed on any page. Text is read on the device (OCR), to copy it or to make the PDF searchable; the reader, about 5 MB, is downloaded the first time it is used.
+You hold the scissors: guide them with your finger and the paper opens where they pass, until the piece comes loose. Pieces, photos and text can be placed on any page. Text is read on the device (OCR), to copy it or to make the PDF searchable; the reader, about 5 MB, is downloaded the first time it is used.
 
 ## Desarrollo / Development
 
