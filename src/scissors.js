@@ -30,5 +30,6 @@ export class Cut {
 // Drives the scissors along the outline: closes while it advances, opens while it waits, slows down to turn
 export class Snip {
   constructor(cut, want = 2.6) { this.cut = cut; this.s = 0; this.t = 0; this.v = Math.max(.5, Math.min(2.6, cut.len / want)); this.dir = cut.at(0)[2]; this.open = .34; }
-  step(dt) { this.t += dt; const beat = (this.t / .34) % 1, closing = beat < .62, ahead = this.cut.at(Math.min(.9999, this.s + .012 / this.cut.len))[2]; let d = ahead - this.dir; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; this.dir += d * (1 - Math.exp(-dt * 16)); const turn = Math.max(.06, Math.cos(Math.min(Math.PI / 2, Math.abs(d)))) ** 2; this.open = closing ? .34 - .25 * (beat / .62) : .09 + .25 * ((beat - .62) / .38); this.s = Math.min(1, this.s + this.v * dt * turn * (closing ? 1.35 : .43) / this.cut.len); return this.s >= 1; }
+  step(dt) { for (; dt > .04; dt -= .04) if (this.go(.04)) return true; return this.go(dt); }
+  go(dt) { this.t += dt; const beat = (this.t / .34) % 1, closing = beat < .62, ahead = this.cut.at(Math.min(.9999, this.s + .012 / this.cut.len))[2]; let d = ahead - this.dir; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; this.dir += d * (1 - Math.exp(-dt * 16)); const turn = Math.max(.06, Math.cos(Math.min(Math.PI / 2, Math.abs(d)))) ** 2; this.open = closing ? .34 - .25 * (beat / .62) : .09 + .25 * ((beat - .62) / .38); this.s = Math.min(1, this.s + this.v * dt * turn * (closing ? 1.35 : .43) / this.cut.len); return this.s >= 1; }
 }
