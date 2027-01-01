@@ -7,7 +7,8 @@ Abrir: https://pablo2611.github.io/derechito/
 - Escáner en vivo: la cámara encuentra la hoja, la sigue y dispara sola cuando está quieta.
 - También encuentra el papel en tus fotos; si duda, te pide revisar las esquinas.
 - Marca de uso: escribe encima de cada página para qué es la copia.
-- Ves tus propias hojas en 3D mientras se enderezan y se limpian.
+- Ves tus propias hojas en 3D, sobre un escritorio de noche, mientras se enderezan y se limpian.
+- Música y sonido de papel, solo si los activas.
 - Junta fotos y PDF, y pone el frente y el reverso de un carné en la misma hoja.
 - Ajusta la calidad para no pasar del tamaño máximo y avisa si no cabe.
 - Sin cuenta, sin servidor propio, sin cookies. Una vez abierta, funciona sin conexión.
@@ -33,11 +34,13 @@ npm test
 | Part | Made with |
 |---|---|
 | `engine/` finds, follows, flattens and cleans the page | Rust, no dependencies, compiled to WebAssembly (170 KB) |
-| `src/desk.js` the desk with your sheets | Three.js |
+| `src/desk.js` the desk with your sheets, lit live | Three.js |
+| `samples/room.py` desk, leather pad, lamp and objects, with their light worked out beforehand | Blender (Cycles) |
 | `src/camera.js`, `src/pdf.js` scanner and PDF | JavaScript |
 | Build, tests and film | Node.js |
 
 The compiled engine is included. To rebuild it: `node engine/build.mjs` (needs Rust with the `wasm32-unknown-unknown` target). There is no server on purpose: one would mean uploading the documents.
- `samples/` makes simulated photos with Blender and measures the detection against the known corners. All sample documents are made up.
 
-Uses [pdf-lib](https://pdf-lib.js.org) (MIT), [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0), [Three.js](https://threejs.org) (MIT) and [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL-1.1).
+`samples/` also makes simulated photos with Blender and measures the detection against the known corners. All sample documents are made up.
+
+Uses [pdf-lib](https://pdf-lib.js.org) (MIT), [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0), [Three.js](https://threejs.org) (MIT), [Anybody](https://github.com/Etcetera-Type-Co/Anybody) and [Instrument Sans](https://github.com/Instrument/instrument-sans) (OFL-1.1). The music, the walnut picture and the voice in the video were generated with Artlist; they are not covered by the MIT licence.

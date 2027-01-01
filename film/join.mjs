@@ -1,0 +1,2 @@
+// Joins picture and sound of a recording again: node film/join.mjs es|en
+import { readFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; const j = JSON.parse(readFileSync(`film/out/real-${process.argv[2]}/join.json`)); for (const k of ['sound', 'vid', 'close', 'join']) { const t = Date.now(); execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...j[k]]); console.log(k, ((Date.now() - t) / 1000).toFixed(1) + ' s'); }
