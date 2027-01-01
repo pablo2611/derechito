@@ -1,0 +1,1 @@
+{"name":"papeles","private":true,"type":"module","scripts":{"copy":"node copy.mjs","dev":"node copy.mjs && vite","build":"node copy.mjs && vite build","preview":"vite preview","test":"node --test test/pdf.test.js"},"dependencies":{"@fontsource-variable/atkinson-hyperlegible-next":"^6.0.1","pdf-lib":"^1.17.1","pdfjs-dist":"^6.5.438"},"devDependencies":{"vite":"^8.4.6"}}
