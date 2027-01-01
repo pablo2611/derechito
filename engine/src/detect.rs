@@ -1,0 +1,76 @@
+//! Finds the sheet of paper in a photo.
+use crate::geo::*; use crate::image::{blur, light, shrink};
+pub struct Found { pub quad: Quad, pub sure: bool }
+
+fn otsu(a: &[f32]) -> f32 {
+    let mut h = [0f64; 256]; for v in a { h[v.round().clamp(0.0, 255.0) as usize] += 1.0; } let sum: f64 = (0..256).map(|i| i as f64 * h[i]).sum(); let n = a.len() as f64; let (mut w, mut s, mut best, mut t) = (0.0, 0.0, 0.0, 128);
+    for i in 0..256 { w += h[i]; if w == 0.0 { continue; } if n - w <= 0.0 { break; } s += i as f64 * h[i]; let d = s / w - (sum - s) / (n - w); let v = w * (n - w) * d * d; if v > best { best = v; t = i; } } t as f32
+}
+fn morph(m: &[f32], w: usize, h: usize, r: usize, grow: bool) -> Vec<f32> { let e = 0.5 / ((2 * r + 1) * (2 * r + 1)) as f32; blur(m, w, h, r).iter().map(|v| if grow { *v > e } else { *v > 1.0 - e } as u8 as f32).collect() }
+/// The three largest blobs, as outline points
+fn parts(m: &[f32], w: usize, h: usize) -> Vec<(usize, Vec<P>)> {
+    let mut seen = vec![false; w * h]; let mut out = Vec::new(); let mut st: Vec<usize> = Vec::new();
+    for i in 0..m.len() { if m[i] == 0.0 || seen[i] { continue; } let (mut left, mut right, mut a) = (vec![usize::MAX; h], vec![0usize; h], 0); st.push(i); seen[i] = true;
+        while let Some(p) = st.pop() { let (x, y) = (p % w, p / w); a += 1; left[y] = left[y].min(x); right[y] = right[y].max(x + 1); let mut go = |q: usize| if m[q] != 0.0 && !seen[q] { seen[q] = true; st.push(q); }; if x > 0 { go(p - 1); } if x < w - 1 { go(p + 1); } if y > 0 { go(p - w); } if y < h - 1 { go(p + w); } }
+        if a * 15 < w * h { continue; } let mut pts = Vec::new(); for y in 0..h { if right[y] > 0 { for yy in [y, y + 1] { pts.push([left[y] as f64, yy as f64]); pts.push([right[y] as f64, yy as f64]); } } } out.push((a, pts)); }
+    out.sort_by(|a, b| b.0.cmp(&a.0)); out.truncate(3); out
+}
+struct Fit { q: Option<Quad>, sup: f64, out: f64 }
+/// Moves each side to the strongest straight edge nearby and reports how much of it is a real edge
+fn refine(g: &[f32], w: usize, h: usize, q: &Quad, reach: i32) -> Fit {
+    const K: usize = 48; let (wf, hf) = (w as f64, h as f64);
+    let at = |x: f64, y: f64| -> f32 { let (x, y) = (x.clamp(0.0, wf - 1.001) as f32, y.clamp(0.0, hf - 1.001) as f32); let (i, j) = (x as usize, y as usize); let (a, b) = (x - i as f32, y - j as f32); let p = j * w + i; (g[p] * (1.0 - a) + g[p + 1] * a) * (1.0 - b) + (g[p + w] * (1.0 - a) + g[p + w + 1] * a) * b };
+    struct Hit { rank: usize, k: usize, x: f64, y: f64, m: f64, s: bool } let mut lines: Vec<(P, P)> = Vec::new(); let (mut sup, mut out) = (0.0, 0.0);
+    for s in 0..4 { let (u, v) = (q[s], q[(s + 1) % 4]); let l = dist(u, v).max(1.0); let (nx, ny) = ((v[1] - u[1]) / l, -(v[0] - u[0]) / l); let mut ps: Vec<Hit> = Vec::new(); let mut edge = 0;
+        for k in 2..K - 1 { let f = k as f64 / K as f64; let (x, y) = (u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f); if x < 4.0 || y < 4.0 || x > wf - 5.0 || y > hf - 5.0 { edge += 1; continue; }
+            let line: Vec<f32> = (-reach * 2 - 3..=reach * 2 + 3).map(|i| at(x + nx * i as f64 * 0.5, y + ny * i as f64 * 0.5)).collect(); let mut pk: Vec<(f32, f64, bool)> = (0..=reach as usize * 4).map(|i| { let a = line[i] - line[i + 6]; (a.abs(), (i as f64 - reach as f64 * 2.0) * 0.5, a > 0.0) }).collect(); pk.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let mut top: Vec<(f32, f64, bool)> = Vec::new(); for c in pk { if c.0 < 2.2 || top.len() == 3 { break; } if top.iter().all(|z| (z.1 - c.1).abs() > 2.0) { top.push(c); } } for (rank, c) in top.into_iter().enumerate() { ps.push(Hit { rank, k, x: x + nx * c.1, y: y + ny * c.1, m: c.0 as f64, s: c.2 }); } }
+        if edge as f64 > K as f64 * 0.6 { lines.push((u, v)); out += 1.0; continue; }
+        let mut best: Option<(f64, usize, usize, f64, f64)> = None;
+        for i in 0..ps.len() { if ps[i].k % 2 == 1 && ps[i].rank > 0 { continue; } for j in i + 1..ps.len() { let (a, b) = (&ps[i], &ps[j]); if b.k - a.k < 14 || a.s != b.s || (b.k % 2 == 0 && b.rank > 0) || a.rank + b.rank > 2 { continue; } let l = (b.x - a.x).hypot(b.y - a.y); let (ux, uy) = ((b.x - a.x) / l, (b.y - a.y) / l); if (ux * nx + uy * ny).abs() > 0.09 { continue; }
+            let (mut z, mut n, mut last, mut top) = (0.0, 0, 0, 0.0f64); for c in &ps { if c.s != a.s || ((c.x - a.x) * uy - (c.y - a.y) * ux).abs() >= 1.3 { continue; } if c.k != last { z += top; top = 0.0; last = c.k; n += 1; } top = top.max((0.55 + c.m / 40.0).min(1.0)); } z += top; if best.map_or(true, |t| z > t.0) { best = Some((z, n, i, ux, uy)); } } }
+        let Some((_, n, i, ux, uy)) = best else { lines.push((u, v)); continue }; let a = &ps[i]; let inn: Vec<&Hit> = ps.iter().filter(|c| c.s == a.s && ((c.x - a.x) * uy - (c.y - a.y) * ux).abs() < 1.3).collect(); let c = inn.len() as f64; let (mx, my) = (inn.iter().map(|p| p.x).sum::<f64>() / c, inn.iter().map(|p| p.y).sum::<f64>() / c); let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0); for p in &inn { xx += (p.x - mx).powi(2); xy += (p.x - mx) * (p.y - my); yy += (p.y - my).powi(2); }
+        let th = 0.5 * (2.0 * xy).atan2(xx - yy); lines.push(([mx, my], [mx + th.cos() * 100.0, my + th.sin() * 100.0])); sup += n as f64 / (K - 3 - edge) as f64; if edge as f64 > K as f64 * 0.3 { out += 0.5; } }
+    let mut r = [[0.0; 2]; 4]; let mut ok = true; for i in 0..4 { let (a, b) = (lines[(i + 3) % 4], lines[i]); match meet(a.0, a.1, b.0, b.1) { Some(p) if dist(p, q[i]) < reach as f64 * 6.0 => r[i] = [p[0].clamp(0.0, wf), p[1].clamp(0.0, hf)], _ => ok = false } }
+    Fit { q: if ok { Some(r) } else { None }, sup: sup / (4.0 - f64::floor(out)).max(1.0), out }
+}
+/// Long straight lines, for pale paper on a pale table where brightness alone cannot separate them
+fn by_lines(l: &[f32], w: usize, h: usize) -> Vec<(f64, Quad)> {
+    const N: usize = 90; let g = blur(l, w, h, 1); let dd = (w as f64).hypot(h as f64).ceil() as usize; let r = 2 * dd + 1; let mut acc = vec![0f32; N * r]; let (mut gx, mut gy) = (vec![0f32; w * h], vec![0f32; w * h]); let pi = std::f64::consts::PI; let cs: Vec<(f64, f64)> = (0..N).map(|a| { let t = a as f64 * pi / N as f64; (t.cos(), t.sin()) }).collect();
+    for y in 2..h - 2 { for x in 2..w - 2 { let i = y * w + x; let (u, v) = (g[i + 1] - g[i - 1], g[i + w] - g[i - w]); let m = u.hypot(v); gx[i] = u; gy[i] = v; if m < 2.5 { continue; } let th = (((v as f64).atan2(u as f64) + pi) % pi / pi * N as f64).round() as usize; for k in [N - 1, 0, 1] { let a = (th + k) % N; acc[a * r + ((x as f64 * cs[a].0 + y as f64 * cs[a].1).round() + dd as f64) as usize] += m.min(9.0); } } }
+    let mut top: Vec<(f32, usize, f64)> = Vec::new(); for a in 0..N { for p in 1..r - 1 { let v = acc[a * r + p]; if v > 90.0 && v >= acc[a * r + p - 1] && v >= acc[a * r + p + 1] { top.push((v, a, p as f64 - dd as f64)); } } } top.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let gap = |a: usize, b: usize| { let d = a.abs_diff(b); d.min(N - d) }; let mut ls: Vec<(f32, usize, f64)> = Vec::new(); for c in top { if ls.iter().all(|l| gap(l.1, c.1) > 3 || (l.2 - if l.1.abs_diff(c.1) < N / 2 { c.2 } else { -c.2 }).abs() > 6.0) { ls.push(c); if ls.len() == 26 { break; } } }
+    let line: Vec<(P, P)> = ls.iter().map(|&(_, a, p)| { let (c, s) = cs[a]; ([p * c - s * 99.0, p * s + c * 99.0], [p * c + s * 99.0, p * s - c * 99.0]) }).collect(); let mut pairs = Vec::new(); for i in 0..ls.len() { for j in i + 1..ls.len() { if gap(ls[i].1, ls[j].1) < 17 { pairs.push((i, j, ls[i].1)); } } }
+    let side = |u: P, v: P, c: P| { let l = dist(u, v); let (mut nx, mut ny) = ((v[1] - u[1]) / l, -(v[0] - u[0]) / l); if (c[0] - u[0]) * nx + (c[1] - u[1]) * ny < 0.0 { nx = -nx; ny = -ny; } let mut n = 0; for k in 1..24 { let f = k as f64 / 24.0; let (x, y) = (u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f); for d in -2..=2 { let (a, b) = ((x + nx * d as f64).round(), (y + ny * d as f64).round()); if a > 1.0 && b > 1.0 && a < w as f64 - 2.0 && b < h as f64 - 2.0 { let i = b as usize * w + a as usize; if gx[i] as f64 * nx + gy[i] as f64 * ny > 1.6 { n += 1; break; } } } } n as f64 / 23.0 };
+    let (wf, hf) = (w as f64, h as f64); let mut out = Vec::new();
+    for a in 0..pairs.len() { 'p: for b in a + 1..pairs.len() { let (p, q) = (pairs[a], pairs[b]); if gap(p.2, q.2) < 25 { continue; } let mut c = [[0.0; 2]; 4]; for (i, (m, n)) in [(p.0, q.0), (p.0, q.1), (p.1, q.1), (p.1, q.0)].into_iter().enumerate() { match meet(line[m].0, line[m].1, line[n].0, line[n].1) { Some(x) if x[0] >= -4.0 && x[1] >= -4.0 && x[0] <= wf + 4.0 && x[1] <= hf + 4.0 => c[i] = x, _ => continue 'p } }
+        let q = order(c); let ar = area(&q) / (wf * hf); if !(0.07..=0.97).contains(&ar) || !convex(&q) { continue; } let m = centre(&q); let (mut s, mut low) = (0.0, 1.0f64); for i in 0..4 { let z = side(q[i], q[(i + 1) % 4], m); if z < 0.4 { continue 'p; } s += z; low = low.min(z); } out.push((s / 4.0 * 1.6 + low * 0.8 + ar.sqrt() * 0.9, q)); } }
+    out.sort_by(|a, b| b.0.total_cmp(&a.0)); out.truncate(40); out
+}
+/// Follows a sheet already found in the previous video frame. None when it is lost.
+pub fn track(src: &[u8], w: usize, h: usize, q: &Quad) -> Option<Quad> {
+    if w < 40 || h < 40 || !convex(q) { return None; } let g = blur(&light(src), w, h, 1); let a = refine(&g, w, h, q, 12); let qa = a.q.filter(convex)?; let b = refine(&g, w, h, &qa, 4); let q = b.q.filter(convex).unwrap_or(qa);
+    (a.sup.max(b.sup) > 0.72 && area(&q) > 0.07 * (w * h) as f64).then_some(q)
+}
+/// `quick` is for live video: fewer guesses, no line search
+pub fn detect(src: &[u8], sw: usize, sh: usize, quick: bool) -> Found {
+    let (wf0, hf0) = (sw as f64, sh as f64); let full = Found { quad: [[0.0, 0.0], [wf0, 0.0], [wf0, hf0], [0.0, hf0]], sure: false }; if sw < 40 || sh < 40 { return full; }
+    let f = shrink(src, sw, sh, if quick { 480 } else { 900 }); let im = shrink(&f.data, f.w, f.h, if quick { 280 } else { 360 }); let (w, h) = (im.w, im.h); let n = w * h; if w < 20 || h < 20 { return full; } let (wf, hf) = (w as f64, h as f64); let m = ((w.min(h) as f64 * 0.03).round() as usize).max(2);
+    let mut ring = [Vec::new(), Vec::new(), Vec::new()]; for y in 0..h { for x in 0..w { if x < m || y < m || x >= w - m || y >= h - m { for k in 0..3 { ring[k].push(im.data[(y * w + x) * 4 + k]); } } } } let bg = ring.map(|mut r| { r.sort_unstable(); r[r.len() / 2] as f32 });
+    let l = light(&im.data); let (mut c, mut s) = (Vec::with_capacity(n), Vec::with_capacity(n)); for p in im.data.chunks_exact(4) { let [r, g, b] = [p[0] as f32, p[1] as f32, p[2] as f32]; c.push((((r - bg[0]).powi(2) + (g - bg[1]).powi(2) + (b - bg[2]).powi(2)).sqrt() * 1.1).min(255.0)); let mx = r.max(g).max(b); s.push(255.0 - (mx - r.min(g).min(b)) * (255.0 / mx.max(60.0))); }
+    let g = blur(&l, w, h, 1); let mut e = vec![0f32; n]; for y in 1..h - 1 { for x in 1..w - 1 { let i = y * w + x; e[i] = (g[i + 1] - g[i - 1]).hypot(g[i + w] - g[i - w]); } } let mut es: Vec<f32> = e.iter().step_by(7).copied().collect(); es.sort_unstable_by(f32::total_cmp); let rf = es[((n as f64 / 7.0 * 0.93) as usize).min(es.len() - 1)].max(6.0) as f64;
+    let big = blur(&l, w, h, (w.min(h) as f64 / 5.0).round() as usize); let local: Vec<f32> = l.iter().zip(&big).map(|(v, b)| (128.0 + (v - b) * 1.6).clamp(0.0, 255.0)).collect(); let mut cand: Vec<(f64, Quad)> = Vec::new();
+    let maps: &[&Vec<f32>] = &[&l, &c, &s, &local]; let steps: &[f32] = if quick { &[-20.0, 0.0, 20.0] } else { &[-34.0, -18.0, 0.0, 18.0, 34.0] };
+    for map in maps { let a = blur(map, w, h, 2); let t0 = otsu(&a); for dt in steps { let t = t0 + dt; if !(8.0..=250.0).contains(&t) { continue; } let k: Vec<f32> = a.iter().map(|v| (*v > t) as u8 as f32).collect(); let k = morph(&morph(&k, w, h, 3, true), w, h, 3, false); let k = morph(&morph(&k, w, h, 2, false), w, h, 2, true);
+        for (pa, pts) in parts(&k, w, h) { let Some(q0) = to_quad(hull(pts)) else { continue }; let q = order(q0.map(|p| [p[0].clamp(0.0, wf), p[1].clamp(0.0, hf)])); let ar = area(&q); if ar < n as f64 * 0.07 || ar > n as f64 * 0.985 || !convex(&q) { continue; } let solid = (pa as f64 / ar).min(1.0); if solid < 0.72 { continue; } let (mut sup, mut edge, mut sq) = (0.0, 0.0, 0.0);
+            for i in 0..4 { let (u, v, z) = (q[i], q[(i + 1) % 4], q[(i + 3) % 4]); for j in 1..40 { let f = j as f64 / 40.0; let (x, y) = (u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f); if x < 3.0 || y < 3.0 || x > wf - 3.0 || y > hf - 3.0 { edge += 1.0 / 39.0; continue; } let (xi, yi) = (x.round() as usize, y.round() as usize); let mut top = 0f32; for yy in yi - 2..=(yi + 2).min(h - 1) { for xx in xi - 2..=(xi + 2).min(w - 1) { top = top.max(e[yy * w + xx]); } } sup += (top as f64 / rf).min(1.0) / 39.0; } let (a, b) = ([z[0] - u[0], z[1] - u[1]], [v[0] - u[0], v[1] - u[1]]); let len = a[0].hypot(a[1]) * b[0].hypot(b[1]); if len > 0.0 { sq += ((a[0] * b[0] + a[1] * b[1]) / len).abs(); } }
+            cand.push((solid * 1.1 + sup / 4.0 * 1.2 - sq * 0.22 - edge * 0.06 + (ar / n as f64).sqrt() * 0.55, q)); } } }
+    cand.sort_by(|a, b| b.0.total_cmp(&a.0)); let far = |p: &[(f64, Quad)], c: &Quad| p.iter().all(|o| (0..4).map(|i| dist(o.1[i], c[i])).fold(0.0, f64::max) > 7.0); let mut pick: Vec<(f64, Quad)> = Vec::new(); let most = if quick { 3 } else { 7 }; for c in cand { if far(&pick, &c.1) { pick.push(c); if pick.len() == most { break; } } }
+    let (fw, fh) = (f.w, f.h); let fk = fw as f64 / wf; let g1 = blur(&light(&f.data), fw, fh, 1);
+    // The strip just inside each side should be plain paper; jumps mean the table got in
+    let jumps = |q: &Quad| { let m = centre(q); (0..4).map(|i| { let (u, v) = (q[i], q[(i + 1) % 4]); let (mut n, mut old) = (0, f32::NAN); for k in 2..39 { let f = k as f64 / 40.0; let (x, y) = (u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f); let (x, y) = (x + (m[0] - x) * 0.04, y + (m[1] - y) * 0.04); let g = g1[(y as usize).min(fh - 1) * fw + (x as usize).min(fw - 1)]; if (g - old).abs() > 14.0 { n += 1; } old = g; } n }).max().unwrap_or(0) };
+    struct Best { score: f64, q: Quad, sup: f64, jump: i32 } let mut best: Option<Best> = None;
+    let weigh = |list: &[(f64, Quad)], best: &mut Option<Best>| for (cs, c) in list { let a = refine(&g1, fw, fh, &c.map(|p| [p[0] * fk, p[1] * fk]), 14); let Some(qa) = a.q.filter(convex) else { continue }; let b = refine(&g1, fw, fh, &qa, 5); let q = b.q.filter(convex).unwrap_or(qa); let (sup, jump) = (a.sup.max(b.sup), jumps(&q)); let score = sup * 2.0 - b.out * 0.12 + (area(&q) / (fw * fh) as f64).sqrt() * 0.7 + cs * 0.15 - (jump as f64 * 0.15).min(0.9); if best.as_ref().map_or(true, |t| score > t.score) { *best = Some(Best { score, q, sup, jump }); } };
+    weigh(&pick, &mut best); if best.as_ref().map_or(true, |b| b.sup < 0.75 || b.jump > 2) { let own = pick.len(); for c in by_lines(&l, w, h) { if far(&pick, &c.1) { pick.push(c); if pick.len() == own + if quick { 2 } else { 4 } { break; } } } let more = pick.split_off(own); weigh(&more, &mut best); }
+    let Some(b) = best.filter(|b| b.sup >= 0.45) else { return full }; let (kx, ky, m) = (wf0 / fw as f64, hf0 / fh as f64, centre(&b.q)); Found { quad: b.q.map(|p| [((p[0] + (m[0] - p[0]) * 0.007) * kx).clamp(0.0, wf0), ((p[1] + (m[1] - p[1]) * 0.007) * ky).clamp(0.0, hf0)]), sure: b.sup > 0.7 && b.jump < 4 }
+}

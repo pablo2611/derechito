@@ -17,8 +17,8 @@ async function build(items, level, encode, keep, tick) {
   return doc.save();
 }
 // encode(item, longEdge, quality) -> JPEG bytes. Returns {bytes, level, kept, fits}
-export async function make(items, limit, encode, tick) {
-  const max = limit ? limit * MB * .985 : Infinity, hasPdf = items.some((i) => i.pdf); let last;
+export async function make(items, limit, encode, tick, flat = false) {
+  const max = limit ? limit * MB * .985 : Infinity, hasPdf = !flat && items.some((i) => i.pdf); let last;
   const go = async (i, keep) => { const bytes = await build(items, LEVELS[i], encode, keep, tick); return { bytes, level: i, kept: keep, fits: bytes.length <= max }; };
   // Original PDF pages are kept as they are whenever they fit
   for (const i of hasPdf ? [0, 3, 6] : [0]) { let r; try { r = await go(i, hasPdf); } catch (e) { if (!hasPdf) throw e; break; } if (r.fits) return r; last = r; }
