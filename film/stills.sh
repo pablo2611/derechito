@@ -1,0 +1,1 @@
+node film/capture.mjs es still & node film/capture.mjs en still & wait; cd film/out && ffmpeg -v error -y $(for l in es en; do for i in 0 1 2 3 4 5; do echo -i s-$l-$i.jpg; done; done) -filter_complex "$(for i in $(seq 0 11); do echo -n "[$i]scale=360:-2[v$i];"; done)[v0][v1][v2][v3][v4][v5]hstack=6[a];[v6][v7][v8][v9][v10][v11]hstack=6[b];[a][b]vstack" s.jpg

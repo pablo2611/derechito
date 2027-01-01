@@ -2,5 +2,8 @@ node_modules
 dist
 *.log
 samples/out
+en
+film/out
+docs/linkedin.md
 public/pdfjs
 abrir-en-el-telefono.png

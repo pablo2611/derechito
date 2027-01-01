@@ -1,6 +1,6 @@
 import './style.css'; import { T } from './i18n.js'; import { make, sheets, BLURRY } from './pdf.js'; import { full, convex } from './vision.js';
 const $ = (s) => document.querySelector(s), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
-let lang = /^es/i.test(navigator.language) ? 'es' : 'en', t = T[lang], items = [], limit = 2, busy = 0, seq = 0, done = null, cur = null;
+const inEn = document.documentElement.lang === 'en'; let lang = inEn || !/^es/i.test(navigator.language) ? 'en' : 'es', t = T[lang], items = [], limit = 2, busy = 0, seq = 0, done = null, cur = null;
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), wait = new Map(); worker.onmessage = ({ data }) => { const w = wait.get(data.id); wait.delete(data.id); data.error ? w[1](Error(data.error)) : w[0](data); }; worker.onerror = () => { for (const w of wait.values()) w[1](Error('worker')); wait.clear(); };
 const vision = (im, quad, mode) => new Promise((a, b) => { wait.set(++seq, [a, b]); worker.postMessage({ id: seq, im: { data: im.data, width: im.width, height: im.height }, quad, mode }, [im.data.buffer]); });
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), blob = (c, q) => new Promise((a, b) => c.toBlob((x) => (x ? a(x) : b(Error('jpeg'))), 'image/jpeg', q));
@@ -11,9 +11,12 @@ async function setOut(it, c) { it.out = await blob(c, .93); it.ow = c.width; it.
 async function thumb(it) { const c = await turned(it, 420), b = await blob(c, .8); if (it.url) URL.revokeObjectURL(it.url); it.url = URL.createObjectURL(b); [it.w, it.h] = it.rot % 2 ? [it.oh, it.ow] : [it.ow, it.oh]; }
 async function turned(it, max) { const bm = await createImageBitmap(it.out), k = Math.min(1, max / Math.max(bm.width, bm.height)), w = Math.max(1, Math.round(bm.width * k)), h = Math.max(1, Math.round(bm.height * k)), c = it.rot % 2 ? canvas(h, w) : canvas(w, h), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.translate(c.width / 2, c.height / 2); x.rotate(it.rot * Math.PI / 2); x.drawImage(bm, -w / 2, -h / 2, w, h); bm.close(); return c; }
 async function process(it, quad, mode) { const c = it.file ? await open(it.file) : null, r = await vision(pixels(c), quad, mode); it.sw = c.width; it.sh = c.height; it.quad = r.quad; it.sure = r.sure; it.mode = r.mode; it.card = r.card; const o = canvas(r.im.width, r.im.height); o.getContext('2d').putImageData(new ImageData(r.im.data, r.im.width, r.im.height), 0, 0); await setOut(it, o); }
-let pdfjs; async function addPdf(file) {
-  if (!pdfjs) { pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default; }
-  const bytes = new Uint8Array(await file.arrayBuffer()), base = new URL('pdfjs/', document.baseURI).href, task = pdfjs.getDocument({ data: bytes.slice(), cMapUrl: base + 'cmaps/', cMapPacked: true, standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/' }), d = await task.promise;
+let pdfjs, loading; const loadPdf = () => (loading ||= (async () => { pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(await (await fetch((await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default)).blob()); })().catch((e) => { loading = null; throw e; }));
+// Fetched early so PDFs also open once the connection is gone
+addEventListener('load', () => setTimeout(() => loadPdf().catch(() => {}), 1500));
+async function addPdf(file) {
+  await loadPdf();
+  const bytes = new Uint8Array(await file.arrayBuffer()), base = new URL(inEn ? '../pdfjs/' : 'pdfjs/', document.baseURI).href, task = pdfjs.getDocument({ data: bytes.slice(), cMapUrl: base + 'cmaps/', cMapPacked: true, standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/' }), d = await task.promise;
   try { for (let n = 1; n <= d.numPages; n++) { const p = await d.getPage(n), v0 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 2200 / Math.max(v0.width, v0.height) }), c = canvas(Math.round(v.width), Math.round(v.height)); await p.render({ canvas: c, viewport: v }).promise; const it = { id: ++seq, rot: 0, pdf: { bytes, page: n - 1 }, sure: true }; await setOut(it, c); items.push(it); p.cleanup(); draw(); } } finally { await task.destroy(); }
 }
 async function add(list) {

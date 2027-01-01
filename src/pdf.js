@@ -9,7 +9,7 @@ export function place(list, [PW, PH] = LETTER) {
   const it = list[0], land = it.w > it.h * 1.05, W = land ? PH : PW, H = land ? PW : PH, r = (it.w / it.h) / (W / H), m = r > .9 && r < 1.1 ? 0 : 28, k = Math.min((W - 2 * m) / it.w, (H - 2 * m) / it.h); return { size: [W, H], at: [[(W - it.w * k) / 2, (H - it.h * k) / 2, it.w * k, it.h * k]] };
 }
 async function build(items, level, encode, keep, tick) {
-  const doc = await PDFDocument.create(), open = new Map(); let n = 0; doc.setProducer('Papeles'); doc.setCreator('Papeles');
+  const doc = await PDFDocument.create(), open = new Map(); let n = 0; doc.setProducer('Derechito'); doc.setCreator('Derechito');
   for (const s of sheets(items)) {
     if (keep && s[0].pdf) { const { bytes, page } = s[0].pdf; if (!open.has(bytes)) open.set(bytes, await PDFDocument.load(bytes)); const [p] = await doc.copyPages(open.get(bytes), [page]); p.setRotation(degrees((p.getRotation().angle + s[0].rot * 90) % 360)); doc.addPage(p); tick?.(++n); continue; }
     const L = place(s), pg = doc.addPage(L.size); for (let i = 0; i < s.length; i++) { const px = level[0] * (s[i].card ? .62 : 1), im = await doc.embedJpg(await encode(s[i], px, level[1])), [x, y, w, h] = L.at[i]; pg.drawImage(im, { x, y, width: w, height: h }); tick?.(++n); }
